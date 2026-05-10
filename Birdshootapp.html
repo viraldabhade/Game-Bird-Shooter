@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bird Blaster</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Boogaloo&family=Russo+One&display=swap');
+
+  :root {
+    --sky-top: #0a1628;
+    --sky-bot: #1a3a5c;
+    --sun: #f9c74f;
+    --grass: #2d6a4f;
+    --grass-light: #52b788;
+    --accent: #ff6b35;
+    --accent2: #f9c74f;
+    --ui-bg: rgba(0,0,0,0.55);
+    --white: #fff;
+    --red: #e63946;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    font-family: 'Boogaloo', cursive;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: 800px;
+    height: 500px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(249,199,79,0.25), 0 0 120px rgba(0,0,0,0.8);
+    cursor: crosshair;
+  }
+
+  #canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+    pointer-events: none;
+  }
+
+  .hud-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hud-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  .hud-value {
+    font-family: 'Russo One', sans-serif;
+    font-size: 28px;
+    color: var(--white);
+    line-height: 1;
+    text-shadow: 0 0 10px rgba(249,199,79,0.6);
+  }
+
+  /* Ammo dots */
+  #ammo-display {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .bullet-dot {
+    width: 10px; height: 22px;
+    background: var(--accent2);
+    border-radius: 5px 5px 2px 2px;
+    box-shadow: 0 0 6px rgba(249,199,79,0.5);
+    transition: background 0.1s, opacity 0.1s;
+  }
+  .bullet-dot.used {
+    background: #444;
+    box-shadow: none;
+    opacity: 0.4;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(3px);
+    background: rgba(0,0,0,0.65);
+    z-index: 10;
+    transition: opacity 0.3s;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .overlay h1 {
+    font-family: 'Russo One', sans-serif;
+    font-size: 62px;
+    color: var(--accent2);
+    text-shadow: 0 4px 20px rgba(249,199,79,0.5), 3px 3px 0 var(--accent);
+    letter-spacing: 2px;
+    line-height: 1;
+  }
+
+  .overlay h2 {
+    font-family: 'Russo One', sans-serif;
+    font-size: 40px;
+    color: var(--white);
+    margin-top: 6px;
+  }
+
+  .overlay p {
+    font-size: 18px;
+    color: rgba(255,255,255,0.7);
+    margin-top: 10px;
+    letter-spacing: 1px;
+  }
+
+  .overlay .final-score {
+    font-family: 'Russo One', sans-serif;
+    font-size: 52px;
+    color: var(--accent);
+    margin-top: 14px;
+  }
+
+  .btn {
+    margin-top: 24px;
+    padding: 12px 40px;
+    font-family: 'Russo One', sans-serif;
+    font-size: 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 20px rgba(255,107,53,0.5);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .btn:hover { transform: scale(1.06); box-shadow: 0 6px 28px rgba(255,107,53,0.7); }
+  .btn:active { transform: scale(0.97); }
+
+  /* Combo flash */
+  #combo-flash {
+    position: absolute;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Russo One', sans-serif;
+    font-size: 26px;
+    color: var(--accent2);
+    text-shadow: 0 0 12px rgba(249,199,79,0.8);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    white-space: nowrap;
+  }
+
+  /* Bottom bar */
+  #bottom-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 8px 18px;
+    background: linear-gradient(to top, rgba(0,0,0,0.5), transparent);
+    pointer-events: none;
+  }
+
+  #level-display {
+    font-family: 'Russo One', sans-serif;
+    font-size: 15px;
+    color: var(--accent2);
+    letter-spacing: 1px;
+  }
+
+  #reload-hint {
+    font-size: 13px;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="canvas" width="800" height="500"></canvas>
+
+  <div id="hud">
+    <div class="hud-block">
+      <span class="hud-label">Score</span>
+      <span class="hud-value" id="score-val">0</span>
+    </div>
+    <div class="hud-block">
+      <span class="hud-label">Ammo</span>
+      <div id="ammo-display"></div>
+    </div>
+    <div class="hud-block">
+      <span class="hud-label">Best</span>
+      <span class="hud-value" id="best-val">0</span>
+    </div>
+  </div>
+
+  <div id="combo-flash"></div>
+
+  <div id="bottom-bar">
+    <span id="level-display">LEVEL 1</span>
+    <span id="reload-hint">R — Reload</span>
+  </div>
+
+  <!-- Start screen -->
+  <div class="overlay" id="start-screen">
+    <h1>🐦 BIRD</h1>
+    <h2>BLASTER</h2>
+    <p>Click birds to shoot · R to reload · Don't miss too many!</p>
+    <button class="btn" id="start-btn">PLAY NOW</button>
+  </div>
+
+  <!-- Game Over -->
+  <div class="overlay hidden" id="gameover-screen">
+    <h2>GAME OVER</h2>
+    <p>Final Score</p>
+    <div class="final-score" id="final-score">0</div>
+    <p id="new-best-msg" style="color:var(--accent2);font-size:16px;margin-top:4px;"></p>
+    <button class="btn" id="restart-btn">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// --- State ---
+let state = 'idle'; // idle | playing | gameover
+let score = 0, best = 0;
+let ammo = 6, maxAmmo = 6;
+let missedBirds = 0, maxMissed = 5;
+let level = 1;
+let combo = 0, comboTimer = 0;
+let birds = [];
+let particles = [];
+let clouds = [];
+let stars = [];
+let shootFlash = 0;
+let reloading = false;
+let reloadTimer = 0;
+const RELOAD_TIME = 90; // frames
+
+// --- DOM ---
+const scoreVal = document.getElementById('score-val');
+const bestVal = document.getElementById('best-val');
+const ammoDisplay = document.getElementById('ammo-display');
+const comboFlash = document.getElementById('combo-flash');
+const startScreen = document.getElementById('start-screen');
+const gameoverScreen = document.getElementById('gameover-screen');
+const finalScore = document.getElementById('final-score');
+const newBestMsg = document.getElementById('new-best-msg');
+const levelDisplay = document.getElementById('level-display');
+const reloadHint = document.getElementById('reload-hint');
+
+document.getElementById('start-btn').onclick = startGame;
+document.getElementById('restart-btn').onclick = startGame;
+
+// --- Init clouds & stars ---
+function initEnvironment() {
+  clouds = [];
+  for (let i = 0; i < 5; i++) {
+    clouds.push({
+      x: Math.random() * W,
+      y: 40 + Math.random() * 120,
+      w: 80 + Math.random() * 120,
+      h: 30 + Math.random() * 40,
+      speed: 0.2 + Math.random() * 0.3,
+      alpha: 0.4 + Math.random() * 0.3
+    });
+  }
+  stars = [];
+  for (let i = 0; i < 60; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * (H * 0.55),
+      r: 0.5 + Math.random() * 1.2,
+      blink: Math.random() * Math.PI * 2
+    });
+  }
+}
+
+function startGame() {
+  state = 'playing';
+  score = 0; ammo = maxAmmo = 6;
+  missedBirds = 0; level = 1;
+  combo = 0; birds = []; particles = [];
+  reloading = false; reloadTimer = 0;
+  startScreen.classList.add('hidden');
+  gameoverScreen.classList.add('hidden');
+  updateHUD();
+  initEnvironment();
+}
+
+// --- Bird factory ---
+const BIRD_COLORS = ['#ff6b35','#f9c74f','#52b788','#90e0ef','#e63946','#fff'];
+function spawnBird() {
+  const goRight = Math.random() < 0.5;
+  const spd = (1.4 + level * 0.18 + Math.random() * 1.2);
+  const size = 22 + Math.random() * 14;
+  const y = 60 + Math.random() * (H * 0.52);
+  const color = BIRD_COLORS[Math.floor(Math.random() * BIRD_COLORS.length)];
+  const wingSpeed = 0.08 + Math.random() * 0.07;
+  birds.push({
+    x: goRight ? -60 : W + 60,
+    y,
+    vx: goRight ? spd : -spd,
+    vy: (Math.random() - 0.5) * 0.5,
+    size,
+    color,
+    wing: 0, wingSpeed,
+    wingDir: 1,
+    alive: true,
+    hit: false,
+    fallVy: 0,
+    spin: 0,
+    points: Math.round(10 + (spd * 3) + (level * 2))
+  });
+}
+
+// --- Particles ---
+function burst(x, y, color, n = 14) {
+  for (let i = 0; i < n; i++) {
+    const angle = (Math.PI * 2 / n) * i + Math.random() * 0.5;
+    const spd = 2 + Math.random() * 4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 1,
+      life: 1,
+      decay: 0.025 + Math.random() * 0.02,
+      r: 3 + Math.random() * 4,
+      color,
+      gravity: 0.15
+    });
+  }
+}
+
+// --- Draw bird ---
+function drawBird(b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  if (b.vx < 0) ctx.scale(-1, 1);
+  if (b.hit) ctx.rotate(b.spin);
+  ctx.globalAlpha = b.hit ? Math.max(0.2, 1 - b.spin * 0.3) : 1;
+
+  const s = b.size;
+  // Body
+  ctx.fillStyle = b.color;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * 0.55, s * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.beginPath();
+  ctx.arc(s * 0.42, -s * 0.12, s * 0.22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Beak
+  ctx.fillStyle = '#ff9f1c';
+  ctx.beginPath();
+  ctx.moveTo(s * 0.62, -s * 0.1);
+  ctx.lineTo(s * 0.85, -s * 0.04);
+  ctx.lineTo(s * 0.62, s * 0.02);
+  ctx.closePath();
+  ctx.fill();
+
+  // Eye
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(s * 0.5, -s * 0.16, s * 0.065, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(s * 0.515, -s * 0.17, s * 0.025, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wings
+  const wingAngle = Math.sin(b.wing) * 0.7;
+  ctx.fillStyle = shadeColor(b.color, -30);
+  // Top wing
+  ctx.save();
+  ctx.rotate(-wingAngle);
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.1, 0);
+  ctx.quadraticCurveTo(-s * 0.05, -s * 0.55, s * 0.3, -s * 0.2);
+  ctx.quadraticCurveTo(s * 0.05, -s * 0.1, -s * 0.1, 0);
+  ctx.fill();
+  ctx.restore();
+  // Bottom wing
+  ctx.save();
+  ctx.rotate(wingAngle * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.1, 0);
+  ctx.quadraticCurveTo(0, s * 0.4, s * 0.25, s * 0.15);
+  ctx.quadraticCurveTo(s * 0.05, s * 0.08, -s * 0.1, 0);
+  ctx.fill();
+  ctx.restore();
+
+  // Tail
+  ctx.fillStyle = shadeColor(b.color, -20);
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.5, 0);
+  ctx.lineTo(-s * 0.85, -s * 0.15);
+  ctx.lineTo(-s * 0.82, s * 0.05);
+  ctx.lineTo(-s * 0.78, s * 0.18);
+  ctx.lineTo(-s * 0.5, s * 0.06);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function shadeColor(col, amt) {
+  const c = col.startsWith('#') ? parseInt(col.slice(1), 16) : 0;
+  const r = Math.min(255, Math.max(0, (c >> 16) + amt));
+  const g = Math.min(255, Math.max(0, ((c >> 8) & 0xff) + amt));
+  const b = Math.min(255, Math.max(0, (c & 0xff) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+
+// --- Draw scene ---
+function drawBackground() {
+  // Sky gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+  grad.addColorStop(0, '#0a1628');
+  grad.addColorStop(1, '#1e4d7b');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stars
+  stars.forEach(s => {
+    s.blink += 0.02;
+    ctx.globalAlpha = 0.4 + 0.35 * Math.sin(s.blink);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Moon
+  ctx.fillStyle = '#f9f3d9';
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = 'rgba(249,243,217,0.5)';
+  ctx.beginPath();
+  ctx.arc(680, 55, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1e4d7b';
+  ctx.beginPath();
+  ctx.arc(690, 48, 24, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Clouds
+  clouds.forEach(c => {
+    c.x += c.speed;
+    if (c.x > W + c.w * 0.5) c.x = -c.w * 0.5;
+    ctx.globalAlpha = c.alpha;
+    ctx.fillStyle = '#c8e6f5';
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.w * 0.5, c.h * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x - c.w * 0.22, c.y + 5, c.w * 0.3, c.h * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(c.x + c.w * 0.2, c.y + 3, c.w * 0.28, c.h * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Hills background
+  ctx.fillStyle = '#0d3b2e';
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.72);
+  ctx.bezierCurveTo(W * 0.25, H * 0.58, W * 0.5, H * 0.65, W, H * 0.62);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#155c3f';
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.78);
+  ctx.bezierCurveTo(W * 0.3, H * 0.65, W * 0.6, H * 0.72, W, H * 0.68);
+  ctx.lineTo(W, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ground
+  const grassGrad = ctx.createLinearGradient(0, H * 0.82, 0, H);
+  grassGrad.addColorStop(0, '#2d6a4f');
+  grassGrad.addColorStop(1, '#1b4332');
+  ctx.fillStyle = grassGrad;
+  ctx.fillRect(0, H * 0.82, W, H * 0.18);
+
+  // Grass blades highlight
+  ctx.strokeStyle = '#52b788';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < W; i += 12) {
+    const h = 8 + Math.sin(i * 0.3) * 5;
+    ctx.beginPath();
+    ctx.moveTo(i, H * 0.82);
+    ctx.lineTo(i + 3, H * 0.82 - h);
+    ctx.stroke();
+  }
+
+  // Trees (silhouette)
+  [[60, H*0.82], [160, H*0.82], [640, H*0.82], [740, H*0.82]].forEach(([tx, ty]) => {
+    ctx.fillStyle = '#0d3b2e';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - 18, ty);
+    ctx.lineTo(tx, ty - 70);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 45);
+    ctx.lineTo(tx - 24, ty - 45);
+    ctx.lineTo(tx, ty - 115);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(tx - 4, ty, 8, 22);
+  });
+
+  // Shoot flash
+  if (shootFlash > 0) {
+    ctx.fillStyle = `rgba(255,255,200,${shootFlash * 0.18})`;
+    ctx.fillRect(0, 0, W, H);
+    shootFlash -= 0.08;
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+// --- Missed indicator ---
+function drawMissBar() {
+  const bw = 130, bh = 10;
+  const bx = W * 0.5 - bw * 0.5, by = H - 22;
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  roundRect(ctx, bx, by, bw, bh, 5);
+  ctx.fill();
+  const fill = (1 - missedBirds / maxMissed);
+  const col = fill > 0.5 ? '#52b788' : fill > 0.25 ? '#f9c74f' : '#e63946';
+  ctx.fillStyle = col;
+  roundRect(ctx, bx, by, bw * fill, bh, 5);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '10px Boogaloo';
+  ctx.textAlign = 'center';
+  ctx.fillText(`❤ ${maxMissed - missedBirds} lives`, W * 0.5, by - 3);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// --- Score popups ---
+let popups = [];
+function scorePopup(x, y, text, color = '#f9c74f') {
+  popups.push({ x, y, text, color, life: 1, vy: -1.5 });
+}
+
+function drawPopups() {
+  popups.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.font = `bold ${18 + Math.round((1 - p.life) * 4)}px Russo One`;
+    ctx.textAlign = 'center';
+    ctx.fillText(p.text, p.x, p.y);
+  });
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+}
+
+// --- HUD update ---
+function updateHUD() {
+  scoreVal.textContent = score;
+  bestVal.textContent = best;
+  levelDisplay.textContent = `LEVEL ${level}`;
+
+  // Ammo dots
+  ammoDisplay.innerHTML = '';
+  for (let i = 0; i < maxAmmo; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'bullet-dot' + (i >= ammo ? ' used' : '');
+    ammoDisplay.appendChild(dot);
+  }
+
+  if (reloading) {
+    reloadHint.textContent = `Reloading… ${Math.ceil((RELOAD_TIME - reloadTimer) / 60 * 10) / 10}s`;
+  } else {
+    reloadHint.textContent = ammo === 0 ? 'Out of ammo! Press R' : 'R — Reload';
+  }
+}
+
+// --- Shooting ---
+function shoot(mx, my) {
+  if (state !== 'playing') return;
+  if (reloading) return;
+  if (ammo <= 0) {
+    reloadHint.textContent = 'Out of ammo! Press R';
+    return;
+  }
+
+  ammo--;
+  shootFlash = 1;
+  updateHUD();
+
+  // Check hits (front to back)
+  let hit = false;
+  for (let i = birds.length - 1; i >= 0; i--) {
+    const b = birds[i];
+    if (b.hit) continue;
+    const dx = mx - b.x, dy = my - b.y;
+    if (Math.abs(dx) < b.size * 0.85 && Math.abs(dy) < b.size * 0.55) {
+      b.hit = true;
+      b.fallVy = -3;
+      combo++;
+      comboTimer = 120;
+      const pts = b.points * (combo > 1 ? combo : 1);
+      score += pts;
+      if (score > best) best = score;
+      scorePopup(b.x, b.y - 20, combo > 1 ? `+${pts} x${combo}!` : `+${pts}`, combo > 1 ? '#ff6b35' : '#f9c74f');
+      burst(b.x, b.y, b.color);
+      if (combo > 1) showCombo(combo);
+      updateHUD();
+      hit = true;
+      break;
+    }
+  }
+
+  if (!hit) {
+    combo = 0;
+    comboTimer = 0;
+    // Miss splash
+    burst(mx, my, '#ffffff', 6);
+  }
+
+  if (ammo === 0 && !reloading) {
+    startReload();
+  }
+}
+
+function startReload() {
+  reloading = true;
+  reloadTimer = 0;
+}
+
+function showCombo(n) {
+  const labels = ['', '', 'DOUBLE!', 'TRIPLE!', 'QUAD!', 'PENTA!'];
+  comboFlash.textContent = n < labels.length ? labels[n] : `${n}x COMBO!`;
+  comboFlash.style.opacity = '1';
+  clearTimeout(comboFlash._t);
+  comboFlash._t = setTimeout(() => comboFlash.style.opacity = '0', 800);
+}
+
+// --- Input ---
+canvas.addEventListener('click', e => {
+  const r = canvas.getBoundingClientRect();
+  const scaleX = W / r.width, scaleY = H / r.height;
+  shoot((e.clientX - r.left) * scaleX, (e.clientY - r.top) * scaleY);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'r' || e.key === 'R') {
+    if (state === 'playing' && !reloading && ammo < maxAmmo) startReload();
+  }
+});
+
+// --- Spawn timing ---
+let spawnTimer = 0;
+function spawnInterval() {
+  return Math.max(40, 110 - level * 8);
+}
+
+// --- Main loop ---
+let frame = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  frame++;
+
+  drawBackground();
+
+  if (state === 'playing') {
+    // Spawn
+    spawnTimer++;
+    if (spawnTimer >= spawnInterval()) {
+      spawnBird();
+      spawnTimer = 0;
+    }
+
+    // Level up
+    level = 1 + Math.floor(score / 200);
+
+    // Reload
+    if (reloading) {
+      reloadTimer++;
+      if (reloadTimer >= RELOAD_TIME) {
+        ammo = maxAmmo;
+        reloading = false;
+        reloadTimer = 0;
+        updateHUD();
+      }
+    }
+
+    // Combo decay
+    if (comboTimer > 0) {
+      comboTimer--;
+      if (comboTimer === 0) combo = 0;
+    }
+
+    // Update birds
+    birds.forEach(b => {
+      if (!b.hit) {
+        b.x += b.vx;
+        b.y += b.vy;
+        b.wing += b.wingSpeed;
+        // Gentle drift
+        b.vy += Math.sin(frame * 0.03 + b.x * 0.01) * 0.03;
+        b.vy *= 0.99;
+      } else {
+        b.y += (b.fallVy += 0.35);
+        b.spin += 0.12;
+      }
+    });
+
+    // Remove off-screen birds
+    birds = birds.filter(b => {
+      if (b.hit && b.y > H + 50) return false;
+      if (!b.hit && (b.x < -100 || b.x > W + 100)) {
+        missedBirds++;
+        updateHUD();
+        if (missedBirds >= maxMissed) endGame();
+        return false;
+      }
+      return true;
+    });
+
+    // Draw birds
+    birds.forEach(drawBird);
+
+    // Particles
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      p.vy += p.gravity;
+      p.life -= p.decay;
+    });
+    particles = particles.filter(p => p.life > 0);
+    drawParticles();
+
+    // Popups
+    popups.forEach(p => { p.y += p.vy; p.life -= 0.018; });
+    popups = popups.filter(p => p.life > 0);
+    drawPopups();
+
+    drawMissBar();
+    updateHUD();
+  } else if (state === 'idle') {
+    // Animate birds in background
+    birds.forEach(drawBird);
+    birds.forEach(b => { b.x += b.vx; b.wing += b.wingSpeed; });
+    birds = birds.filter(b => b.x > -100 && b.x < W + 100);
+    if (frame % 60 === 0) spawnBird();
+  }
+}
+
+// Init idle birds
+initEnvironment();
+for (let i = 0; i < 3; i++) { setTimeout(spawnBird, i * 400); }
+
+function endGame() {
+  state = 'gameover';
+  birds = []; particles = []; popups = [];
+  finalScore.textContent = score;
+  newBestMsg.textContent = score >= best && score > 0 ? '🏆 New Best Score!' : '';
+  gameoverScreen.classList.remove('hidden');
+}
+
+loop();
+</script>
+</body>
+</html>
